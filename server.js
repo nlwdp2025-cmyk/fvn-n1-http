@@ -21,7 +21,7 @@ const srv = http.createServer((q, r) => {
     let kernelLog = '';
     try { kernelLog = require('fs').readFileSync('/tmp/sb.log', 'utf8').slice(-300); } catch { /* no log yet */ }
     let relayLog = '';
-    try { relayLog = require('fs').readFileSync('/tmp/relay.log', 'utf8').slice(-600); } catch { /* no log yet */ }
+    try { relayLog = require('fs').readFileSync('/tmp/relay.log', 'utf8').slice(-1500); } catch { /* no log yet */ }
     const s = net.connect(proxyPort, '127.0.0.1');
     const done = up => {
       try { s.destroy(); } catch { /* already closed */ }
@@ -50,8 +50,15 @@ srv.on('upgrade', (req, socket, head) => {
   const up = net.connect(proxyPort, '127.0.0.1');
   const kill = () => { try { socket.destroy(); } catch { /* closed */ } try { up.destroy(); } catch { /* closed */ } };
   up.on('connect', () => {
-    // Normalize hop-by-hop headers for the kernel ws server: edges (CF/Render LB) may
-    // rewrite Connection to keep-alive on the origin leg; sing-box ws rejects silently (400).
+    // capture first response line from kernel (diag: what does the ws server answer?)
+    let captured = false;
+    up.once('data', chunk => {
+      if (captured) return;
+      captured = true;
+      try {
+        require('fs').appendFileSync('/tmp/relay.log', 'resp: ' + String(chunk).split('\r\n')[0] + '\n');
+      } catch { /* diag best-effort */ }
+    });
     const skip = new Set(['connection', 'upgrade', 'transfer-encoding']);
     const lines = [`${req.method} ${req.url} HTTP/1.1`];
     for (const k of Object.keys(req.headers)) {
