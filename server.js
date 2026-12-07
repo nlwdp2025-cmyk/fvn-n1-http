@@ -20,11 +20,13 @@ const srv = http.createServer((q, r) => {
     // kernel liveness = TCP connect to local sing-box inbound (deterministic, no secrets)
     let kernelLog = '';
     try { kernelLog = require('fs').readFileSync('/tmp/sb.log', 'utf8').slice(-300); } catch { /* no log yet */ }
+    let relayLog = '';
+    try { relayLog = require('fs').readFileSync('/tmp/relay.log', 'utf8').slice(-600); } catch { /* no log yet */ }
     const s = net.connect(proxyPort, '127.0.0.1');
     const done = up => {
       try { s.destroy(); } catch { /* already closed */ }
       r.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
-      r.end(identity({ proxyUp: up, proxyPort, proxyEnv: Boolean(process.env.N1_PROXY_UUID), kernelLog }));
+      r.end(identity({ proxyUp: up, proxyPort, proxyEnv: Boolean(process.env.N1_PROXY_UUID), kernelLog, relayLog }));
     };
     s.setTimeout(1500, () => done(false));
     s.on('connect', () => done(true));
@@ -40,6 +42,11 @@ const srv = http.createServer((q, r) => {
 srv.on('upgrade', (req, socket, head) => {
   const url = (req.url || '/').split('?')[0];
   if (url !== proxyPath) { socket.destroy(); return; }
+  // diag: record the exact upgrade request bytes the kernel will see (headers only, no payload)
+  try {
+    require('fs').appendFileSync('/tmp/relay.log',
+      JSON.stringify({ url: req.url, headers: req.headers }) + '\n');
+  } catch { /* diag best-effort */ }
   const up = net.connect(proxyPort, '127.0.0.1');
   const kill = () => { try { socket.destroy(); } catch { /* closed */ } try { up.destroy(); } catch { /* closed */ } };
   up.on('connect', () => {
