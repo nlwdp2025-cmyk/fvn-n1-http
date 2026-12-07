@@ -8,16 +8,28 @@ RUN rm -rf /usr/local/lib/node_modules/npm \
            /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack \
     && mkdir -p /app
 
+# S6 proxy layer: sing-box kernel baked into image (AUP T56: render 🟡 personal use OK).
+# Config is code-as-template; secret values (uuid) injected from env at runtime, never in repo.
+ARG SINGBOX_VERSION=1.14.8
+RUN wget -qO- "https://github.com/SagerNet/sing-box/releases/download/v${SINGBOX_VERSION}/sing-box-${SINGBOX_VERSION}-linux-amd64.tar.gz" \
+    | tar -xz -C /tmp \
+    && mv "/tmp/sing-box-${SINGBOX_VERSION}-linux-amd64/sing-box" /usr/local/bin/sing-box \
+    && chmod +x /usr/local/bin/sing-box \
+    && rm -rf "/tmp/sing-box-${SINGBOX_VERSION}-linux-amd64" \
+    && sing-box version
+
 WORKDIR /app
-COPY server.js package.json ./
+COPY server.js package.json entrypoint.sh config.json.tmpl ./
 
 ENV NODE_ENV=production \
     NODE_PROVIDER=render \
     NODE_ID=n1 \
-    PORT=10000
+    PORT=10000 \
+    PROXY_PORT=8081
+
 EXPOSE 10000
 
 HEALTHCHECK --interval=30s --timeout=4s --start-period=5s --retries=3 \
   CMD node -e "fetch('http://127.0.0.1:'+(process.env.PORT||10000)+'/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
 
-CMD ["node", "server.js"]
+CMD ["/bin/sh", "entrypoint.sh"]

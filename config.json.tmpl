@@ -1,0 +1,17 @@
+{
+  "log": { "level": "warn", "timestamp": true },
+  "inbounds": [
+    {
+      "type": "vless",
+      "listen": "127.0.0.1",
+      "listen_port": __PROXY_PORT__,
+      "users": [
+        { "name": "fvn-n1", "uuid": "__PROXY_UUID__" }
+      ],
+      "transport": {
+        "type": "ws",
+        "path": "__PROXY_PATH__"
+      }
+    }
+  ]
+}
