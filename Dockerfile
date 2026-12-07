@@ -11,11 +11,13 @@ RUN rm -rf /usr/local/lib/node_modules/npm \
 # S6 proxy layer: sing-box kernel baked into image (AUP T56: render 🟡 personal use OK).
 # Config is code-as-template; secret values (uuid) injected from env at runtime, never in repo.
 ARG SINGBOX_VERSION=1.14.8
-RUN wget -qO- "https://github.com/SagerNet/sing-box/releases/download/v${SINGBOX_VERSION}/sing-box-${SINGBOX_VERSION}-linux-amd64.tar.gz" \
+# musl build: alpine base is musl; the default linux-amd64 asset is glibc-linked
+# (missing glibc loader on musl → exec "not found" exit 127, verified locally).
+RUN wget -qO- "https://github.com/SagerNet/sing-box/releases/download/v${SINGBOX_VERSION}/sing-box-${SINGBOX_VERSION}-linux-amd64-musl.tar.gz" \
     | tar -xz -C /tmp \
-    && mv "/tmp/sing-box-${SINGBOX_VERSION}-linux-amd64/sing-box" /usr/local/bin/sing-box \
+    && mv "/tmp/sing-box-${SINGBOX_VERSION}-linux-amd64-musl/sing-box" /usr/local/bin/sing-box \
     && chmod +x /usr/local/bin/sing-box \
-    && rm -rf "/tmp/sing-box-${SINGBOX_VERSION}-linux-amd64" \
+    && rm -rf "/tmp/sing-box-${SINGBOX_VERSION}-linux-amd64-musl" \
     && sing-box version
 
 WORKDIR /app
