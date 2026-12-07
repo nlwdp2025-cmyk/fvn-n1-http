@@ -18,11 +18,13 @@ const srv = http.createServer((q, r) => {
   const url = (q.url || '/').split('?')[0];
   if (url === '/proxy-status') {
     // kernel liveness = TCP connect to local sing-box inbound (deterministic, no secrets)
+    let kernelLog = '';
+    try { kernelLog = require('fs').readFileSync('/tmp/sb.log', 'utf8').slice(-300); } catch { /* no log yet */ }
     const s = net.connect(proxyPort, '127.0.0.1');
     const done = up => {
       try { s.destroy(); } catch { /* already closed */ }
       r.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
-      r.end(identity({ proxyUp: up, proxyPort }));
+      r.end(identity({ proxyUp: up, proxyPort, proxyEnv: Boolean(process.env.N1_PROXY_UUID), kernelLog }));
     };
     s.setTimeout(1500, () => done(false));
     s.on('connect', () => done(true));

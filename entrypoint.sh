@@ -10,7 +10,7 @@ if [ -n "$UUID" ]; then
       -e "s#__PROXY_PATH__#${WS_PATH}#g" \
       -e "s#__PROXY_PORT__#${K_PORT}#g" \
       /app/config.json.tmpl > /tmp/config.json
-  sing-box run -c /tmp/config.json &
+  sing-box run -c /tmp/config.json > /tmp/sb.log 2>&1 &
   echo "proxy kernel started port=${K_PORT} path=${WS_PATH}"
 else
   echo "proxy kernel disabled (N1_PROXY_UUID missing)"
