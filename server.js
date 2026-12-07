@@ -43,8 +43,15 @@ srv.on('upgrade', (req, socket, head) => {
   const up = net.connect(proxyPort, '127.0.0.1');
   const kill = () => { try { socket.destroy(); } catch { /* closed */ } try { up.destroy(); } catch { /* closed */ } };
   up.on('connect', () => {
+    // Normalize hop-by-hop headers for the kernel ws server: edges (CF/Render LB) may
+    // rewrite Connection to keep-alive on the origin leg; sing-box ws rejects silently (400).
+    const skip = new Set(['connection', 'upgrade', 'transfer-encoding']);
     const lines = [`${req.method} ${req.url} HTTP/1.1`];
-    for (const k of Object.keys(req.headers)) lines.push(`${k}: ${req.headers[k]}`);
+    for (const k of Object.keys(req.headers)) {
+      if (skip.has(k.toLowerCase())) continue;
+      lines.push(`${k}: ${req.headers[k]}`);
+    }
+    lines.push('Connection: Upgrade', 'Upgrade: websocket');
     up.write(lines.join('\r\n') + '\r\n\r\n');
     if (head && head.length) up.write(head);
     socket.pipe(up);
